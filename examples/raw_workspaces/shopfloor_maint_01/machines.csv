@@ -1,0 +1,4 @@
+machine_id,name,capacity_units,hourly_cost
+M1,CNC-Lathe-01,1,120.0
+M2,HeatTreat-Furnace-01,1,180.0
+M3,Precision-QC-01,1,95.0

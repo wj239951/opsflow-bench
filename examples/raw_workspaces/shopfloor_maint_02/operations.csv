@@ -1,0 +1,13 @@
+op_id,job_id,step_order,machine_id,duration
+OP1,J1,1,M1,4
+OP2,J1,2,M2,4
+OP3,J1,3,M4,3
+OP4,J2,1,M1,5
+OP5,J2,2,M3,4
+OP6,J2,3,M4,2
+OP7,J3,1,M2,5
+OP8,J3,2,M3,3
+OP9,J3,3,M4,3
+OP10,J4,1,M1,3
+OP11,J4,2,M2,4
+OP12,J5,1,M3,4

@@ -1,0 +1,6 @@
+job_id,product,priority,release_time,due_time
+J1,Pump-Impeller,3,0,28
+J2,Hydraulic-Block,2,0,30
+J3,Rotor-Hub,3,3,32
+J4,Flange-Ring,1,2,34
+J5,Seal-Plate,2,5,36

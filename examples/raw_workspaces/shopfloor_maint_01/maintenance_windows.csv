@@ -1,0 +1,4 @@
+window_id,machine_id,start_time,end_time,reason
+MW1,M1,9,12,Spindle calibration
+MW2,M2,6,9,Thermocouple inspection
+MW3,M3,14,16,CMM probe re-zeroing

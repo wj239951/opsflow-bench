@@ -1,0 +1,5 @@
+window_id,machine_id,start_time,end_time,reason
+MW1,M1,8,11,Tool magazine service
+MW2,M2,10,13,Wheel dressing
+MW3,M3,6,8,Chemical concentration check
+MW4,M4,15,17,Sensor calibration

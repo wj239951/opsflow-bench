@@ -1,0 +1,5 @@
+machine_id,name,capacity_units,hourly_cost
+M1,CNC-Mill-02,1,135.0
+M2,Grinding-Line-02,1,150.0
+M3,Coating-Bath-02,1,110.0
+M4,Final-Test-02,1,90.0
