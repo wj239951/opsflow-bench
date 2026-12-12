@@ -39,12 +39,14 @@ class TrajectoryRecorder:
         source_type: str,
         model: str,
         provider: str,
+        sandbox_mode: str = "local",
     ) -> None:
         self.bundle_dir = Path(bundle_dir).resolve()
         self.workdir = Path(workdir).resolve()
         self.spec = spec
         self.manifest = SandboxManager.load_manifest(self.bundle_dir)
-        self.toolset = WorkspaceToolset(self.workdir, spec)
+        self.sandbox_mode = sandbox_mode
+        self.toolset = WorkspaceToolset(self.workdir, spec, sandbox_mode=sandbox_mode)
         self.run_id = f"run_{uuid.uuid4().hex[:10]}"
         self.started_at = utc_now_iso()
         self.source_type = source_type
@@ -135,7 +137,12 @@ class ReferenceRunner:
     """Executes a verified multi-step reference demonstration from a clean workspace reset."""
 
     @staticmethod
-    def run(bundle_dir: Path, workdir: Path, trajectory_out: Path | None = None) -> Trajectory:
+    def run(
+        bundle_dir: Path,
+        workdir: Path,
+        trajectory_out: Path | None = None,
+        sandbox_mode: str = "local",
+    ) -> Trajectory:
         bundle_dir = Path(bundle_dir).resolve()
         workdir = Path(workdir).resolve()
         SandboxManager.reset(bundle_dir, workdir)
@@ -148,6 +155,7 @@ class ReferenceRunner:
             source_type="reference_demo",
             model="opsflow-reference-v1",
             provider="local_deterministic",
+            sandbox_mode=sandbox_mode,
         )
 
         rec.execute_tool("reference", "Inspect all files in the reset workspace.", "list_files", {})
@@ -197,6 +205,7 @@ class OpenAIAgentRunner:
         base_url: str | None = None,
         provider: str = "openai_compatible",
         trajectory_out: Path | None = None,
+        sandbox_mode: str = "local",
     ) -> Trajectory:
         try:
             from openai import OpenAI
@@ -223,6 +232,7 @@ class OpenAIAgentRunner:
             source_type="agent_run",
             model=model,
             provider=provider,
+            sandbox_mode=sandbox_mode,
         )
 
         messages: list[dict[str, Any]] = [
@@ -325,6 +335,7 @@ class OllamaNativeAgentRunner:
         model: str,
         base_url: str = "http://127.0.0.1:11434",
         trajectory_out: Path | None = None,
+        sandbox_mode: str = "local",
     ) -> Trajectory:
         bundle_dir = Path(bundle_dir).resolve()
         workdir = Path(workdir).resolve()
@@ -338,6 +349,7 @@ class OllamaNativeAgentRunner:
             source_type="agent_run",
             model=model,
             provider="ollama_native",
+            sandbox_mode=sandbox_mode,
         )
 
         messages: list[dict[str, Any]] = [
@@ -452,6 +464,7 @@ class ReplayEngine:
         bundle_dir: Path,
         trajectory_path: Path,
         replay_workdir: Path,
+        sandbox_mode: str = "local",
     ) -> dict[str, Any]:
         bundle_dir = Path(bundle_dir).resolve()
         replay_workdir = Path(replay_workdir).resolve()
@@ -467,6 +480,7 @@ class ReplayEngine:
             source_type="replay",
             model=traj_data.get("model", "replay"),
             provider=traj_data.get("provider", "replay"),
+            sandbox_mode=sandbox_mode,
         )
 
         for step in traj_data.get("steps", []):

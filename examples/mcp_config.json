@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "opsflow-bench": {
+      "command": "opsflow",
+      "args": ["mcp"],
+      "description": "OpsFlow-Bench Workspace2Dataset & Workspace2Bench MCP server (compatible with DataFlow-Harness, Claude Code, Cursor)"
+    }
+  }
+}

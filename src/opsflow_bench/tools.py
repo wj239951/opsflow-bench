@@ -9,6 +9,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
+from .docker_sandbox import DockerSandboxConfig, run_python_in_docker
 from .schemas import TaskSpec
 from .verifier import ShopfloorScheduleVerifier
 
@@ -16,10 +17,21 @@ from .verifier import ShopfloorScheduleVerifier
 class WorkspaceToolset:
     """Path-jailed tools operating strictly inside a task workdir."""
 
-    def __init__(self, workdir: Path, spec: TaskSpec, timeout_s: int = 30) -> None:
+    def __init__(
+        self,
+        workdir: Path,
+        spec: TaskSpec,
+        timeout_s: int = 30,
+        sandbox_mode: str = "local",
+        docker_config: DockerSandboxConfig | None = None,
+    ) -> None:
+        if sandbox_mode not in ("local", "docker"):
+            raise ValueError(f"Unsupported sandbox_mode: {sandbox_mode}")
         self.workdir = Path(workdir).resolve()
         self.spec = spec
         self.timeout_s = timeout_s
+        self.sandbox_mode = sandbox_mode
+        self.docker_config = docker_config or DockerSandboxConfig(timeout_s=timeout_s)
 
     def _safe_path(self, rel_path: str) -> Path:
         candidate = (self.workdir / rel_path).resolve()
@@ -78,6 +90,9 @@ class WorkspaceToolset:
         target = self._safe_path(script_path)
         if not target.is_file():
             raise FileNotFoundError(f"Python script not found: {script_path}")
+        if self.sandbox_mode == "docker":
+            rel = target.relative_to(self.workdir).as_posix()
+            return run_python_in_docker(self.workdir, rel, config=self.docker_config)
         proc = subprocess.run(
             [sys.executable, str(target)],
             cwd=str(self.workdir),
@@ -89,6 +104,7 @@ class WorkspaceToolset:
             "returncode": proc.returncode,
             "stdout": proc.stdout[-4000:],
             "stderr": proc.stderr[-4000:],
+            "sandbox_mode": "local",
         }
 
     def check_schedule(self) -> dict[str, Any]:

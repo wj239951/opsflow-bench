@@ -9,9 +9,13 @@
 ```text
 opsflow-bench/
 ├── pyproject.toml
+├── Dockerfile.sandbox                   # 断网/限时/非 root 的容器沙盒镜像（--sandbox docker）
 ├── LICENSE                              # Apache-2.0
 ├── examples/
 │   ├── suite_manifest.json              # 6 题套件清单（按源厂区分组：factory_alpha train / factory_beta test）
+│   ├── mcp_config.json                  # DataFlow-Harness / Coding Agent 挂载 MCP Server 配置示例
+│   ├── pipelines/
+│   │   └── dataflow_workspace2dataset.py # OpenDCAI DataFlow 风格端到端流水线示例
 │   └── raw_workspaces/
 │       ├── shopfloor_maint_01..04/      # 训练集（Easy / Medium / Hard：双维护窗瓶颈、急单插入）
 │       └── shopfloor_maint_05..06/      # 留出测试集（EV 电池结构件产线、多班次底盘焊接线）
@@ -21,16 +25,20 @@ opsflow-bench/
 │   ├── schemas.py                       # TaskSpec / Trajectory / VerificationResult 数据结构
 │   ├── packager.py                      # 原始工作空间 → 可重置任务包（含 SQLite 构建与 SHA256 清单）
 │   ├── sandbox.py                       # 干净环境重置与初始状态校验
+│   ├── docker_sandbox.py                # Docker 容器隔离执行后端（--network none / 资源限额）
 │   ├── reference_solver.py              # 纯 Python 参考求解器（零外部依赖）
 │   ├── verifier.py                      # 过程 + 结果双层确定性核验（区分 PASS / PARTIAL / FAIL）
 │   ├── calibration.py                   # 6 类样本自动评分校准套件
 │   ├── tools.py                         # 路径隔离沙盒工具（文件读写、只读 SQLite、Python 执行、约束自检）
 │   ├── runner.py                        # 参考流程、OpenAI 兼容 / Ollama 原生 Agent 执行器与 Replay 回放器
 │   ├── benchmark.py                     # 多任务/多基线批量评测、断点续跑与 Markdown 报告生成
-│   ├── exporter.py                      # Workspace2Dataset / Workspace2Bench 导出与 DataFlow 算子适配
+│   ├── exporter.py                      # Workspace2Dataset / Workspace2Bench 导出
+│   ├── dataflow_adapter/                # OpenDCAI DataFlow 算子兼容层（OperatorABC / Registry / Pipeline）
+│   ├── mcp_server.py                    # 标准 JSON-RPC 2.0 MCP Stdio Server（6 个工具）
 │   └── cli.py                           # opsflow 命令行入口
 └── tests/
-    └── test_end_to_end.py               # 覆盖独立复现回放、换材料泛化、评分校准与导出的测试集
+    ├── test_end_to_end.py               # 独立复现回放、换材料泛化、评分校准与 6 题套件测试
+    └── test_v03_ecosystem.py            # DataFlow 算子流水线、MCP Stdio 子进程通信与 Docker 沙盒测试
 ```
 
 ## 快速开始
@@ -96,6 +104,20 @@ $env:OPENAI_BASE_URL = "https://api.deepseek.com/v1"
 
 # 对任意任务包运行 6 类样本评分校准（正解 / 合理替代解 / 维护窗隐蔽冲突 / 报告虚报 / 漏工序 / 缺输入材料）
 .\.venv\Scripts\opsflow calibrate --bundle runs\baseline_v0_2\bundles\shopfloor_maint_06 --workdir runs\cal_06
+```
+
+### OpenDCAI DataFlow 算子流水线、MCP Server 与 Docker 沙盒
+
+```powershell
+# 1. 运行 OpenDCAI DataFlow 风格流水线（干净回放校验 -> 过滤导出 SFT PASS 与失败分流）
+.\.venv\Scripts\opsflow dataflow-run --bench-dir runs\baseline_v0_2 --out-dir runs\dataflow_v0_3
+
+# 2. 启动标准 MCP Stdio Server（可按 examples/mcp_config.json 接入 DataFlow-Harness / Coding Agent）
+.\.venv\Scripts\opsflow mcp
+
+# 3. 可选：构建并使用 Docker 断网容器沙盒执行 Agent 求解脚本（需启动 Docker 守护进程）
+docker build -f Dockerfile.sandbox -t opsflow-sandbox:0.3 .
+.\.venv\Scripts\opsflow replay --bundle runs\baseline_v0_2\bundles\shopfloor_maint_01 --trajectory runs\baseline_v0_2\trajectories\reference\shopfloor_maint_01.json --workdir runs\replay_docker --sandbox docker
 ```
 
 ## 首批实测基线（6 题 × 5 组，v0.2）

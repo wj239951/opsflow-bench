@@ -56,6 +56,7 @@ class NaiveBaselineRunner:
         workdir: Path,
         variant: str,
         trajectory_out: Path | None = None,
+        sandbox_mode: str = "local",
     ) -> Trajectory:
         if variant not in ("naive_fifo", "naive_ignore_maint"):
             raise ValueError(f"Unsupported naive baseline variant: {variant}")
@@ -72,6 +73,7 @@ class NaiveBaselineRunner:
             source_type="agent_run",
             model=variant,
             provider="local_baseline",
+            sandbox_mode=sandbox_mode,
         )
         script = NAIVE_FIFO_SCRIPT if variant == "naive_fifo" else NAIVE_IGNORE_MAINT_SCRIPT
 
@@ -93,6 +95,7 @@ class BenchmarkSuiteRunner:
         agents: list[str],
         base_url: str | None = None,
         resume: bool = False,
+        sandbox_mode: str = "local",
     ) -> dict[str, Any]:
         suite_manifest_path = Path(suite_manifest_path).resolve()
         suite_root = suite_manifest_path.parent
@@ -144,9 +147,9 @@ class BenchmarkSuiteRunner:
                     print(f"[bench] running {agent_spec} on {tid} ({case.get('split', 'train')}/{case.get('difficulty', 'medium')})...", flush=True)
 
                     if agent_spec == "reference":
-                        traj = ReferenceRunner.run(bdir, wdir, trajectory_out=tpath)
+                        traj = ReferenceRunner.run(bdir, wdir, trajectory_out=tpath, sandbox_mode=sandbox_mode)
                     elif agent_spec in ("naive_fifo", "naive_ignore_maint"):
-                        traj = NaiveBaselineRunner.run(bdir, wdir, variant=agent_spec, trajectory_out=tpath)
+                        traj = NaiveBaselineRunner.run(bdir, wdir, variant=agent_spec, trajectory_out=tpath, sandbox_mode=sandbox_mode)
                     elif agent_spec.startswith("deepseek:"):
                         model_name = agent_spec.split(":", 1)[1]
                         traj = OpenAIAgentRunner.run(
@@ -156,6 +159,7 @@ class BenchmarkSuiteRunner:
                             base_url=base_url or "https://api.deepseek.com/v1",
                             provider="deepseek",
                             trajectory_out=tpath,
+                            sandbox_mode=sandbox_mode,
                         )
                     elif agent_spec.startswith("ollama:"):
                         model_name = agent_spec.split(":", 1)[1]
@@ -165,6 +169,7 @@ class BenchmarkSuiteRunner:
                             model=model_name,
                             base_url=base_url or "http://127.0.0.1:11434",
                             trajectory_out=tpath,
+                            sandbox_mode=sandbox_mode,
                         )
                     elif agent_spec.startswith("llm:"):
                         model_name = agent_spec.split(":", 1)[1]
@@ -174,6 +179,7 @@ class BenchmarkSuiteRunner:
                             model=model_name,
                             base_url=base_url,
                             trajectory_out=tpath,
+                            sandbox_mode=sandbox_mode,
                         )
                     else:
                         raise ValueError(f"Unknown agent spec: {agent_spec}")
@@ -186,7 +192,7 @@ class BenchmarkSuiteRunner:
 
                 replay_ok = None
                 if ver.get("status") == "PASS":
-                    rep = ReplayEngine.replay(bdir, tpath, replay_root / safe_agent / tid)
+                    rep = ReplayEngine.replay(bdir, tpath, replay_root / safe_agent / tid, sandbox_mode=sandbox_mode)
                     replay_ok = rep["replay_ok"]
 
                 results.append(

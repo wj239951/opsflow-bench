@@ -9,7 +9,9 @@ from typing import Sequence
 
 from .benchmark import BenchmarkSuiteRunner
 from .calibration import VerifierCalibrator
+from .dataflow_adapter import Workspace2DatasetPipeline
 from .exporter import Workspace2BenchExporter, Workspace2DatasetExporter
+from .mcp_server import serve_stdio
 from .packager import WorkspacePackager
 from .reference_solver import solve_workspace
 from .runner import OpenAIAgentRunner, ReferenceRunner, ReplayEngine
@@ -51,6 +53,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     p_run.add_argument("--mode", choices=["reference", "llm"], default="reference")
     p_run.add_argument("--model", default="deepseek-chat")
     p_run.add_argument("--base-url", default=None)
+    p_run.add_argument("--sandbox", choices=["local", "docker"], default="local")
     p_run.add_argument("--trajectory-out", required=True, type=Path)
 
     # verify
@@ -64,6 +67,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     p_rep.add_argument("--bundle", required=True, type=Path)
     p_rep.add_argument("--trajectory", required=True, type=Path)
     p_rep.add_argument("--workdir", required=True, type=Path)
+    p_rep.add_argument("--sandbox", choices=["local", "docker"], default="local")
 
     # export
     p_exp = sub.add_parser("export", help="Export Workspace2Dataset or Workspace2Bench artifacts.")
@@ -87,7 +91,18 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="Agent specs: reference, naive_fifo, naive_ignore_maint, or llm:<model>",
     )
     p_bench.add_argument("--base-url", default=None)
+    p_bench.add_argument("--sandbox", choices=["local", "docker"], default="local")
     p_bench.add_argument("--resume", action="store_true", help="Reuse cached trajectories if present.")
+
+    # dataflow-run
+    p_df = sub.add_parser("dataflow-run", help="Run DataFlow-compatible Workspace2Dataset pipeline.")
+    p_df.add_argument("--bench-dir", required=True, type=Path, help="Output directory from `opsflow bench`.")
+    p_df.add_argument("--out-dir", required=True, type=Path)
+    p_df.add_argument("--min-score", type=float, default=100.0)
+    p_df.add_argument("--sandbox", choices=["local", "docker"], default="local")
+
+    # mcp
+    sub.add_parser("mcp", help="Start JSON-RPC 2.0 MCP Stdio server (compatible with DataFlow-Harness).")
 
     args = parser.parse_args(argv)
 
@@ -115,7 +130,9 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     if args.command == "run":
         if args.mode == "reference":
-            traj = ReferenceRunner.run(args.bundle, args.workdir, trajectory_out=args.trajectory_out)
+            traj = ReferenceRunner.run(
+                args.bundle, args.workdir, trajectory_out=args.trajectory_out, sandbox_mode=args.sandbox
+            )
         else:
             traj = OpenAIAgentRunner.run(
                 args.bundle,
@@ -123,6 +140,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 model=args.model,
                 base_url=args.base_url,
                 trajectory_out=args.trajectory_out,
+                sandbox_mode=args.sandbox,
             )
         _print_json(
             {
@@ -143,7 +161,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 0 if res.status.value == "PASS" else 1
 
     if args.command == "replay":
-        res = ReplayEngine.replay(args.bundle, args.trajectory, args.workdir)
+        res = ReplayEngine.replay(args.bundle, args.trajectory, args.workdir, sandbox_mode=args.sandbox)
         _print_json(res)
         return 0 if res["replay_ok"] else 1
 
@@ -167,6 +185,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             agents=args.agents,
             base_url=args.base_url,
             resume=args.resume,
+            sandbox_mode=args.sandbox,
         )
         _print_json(
             {
@@ -177,6 +196,22 @@ def main(argv: Sequence[str] | None = None) -> int:
             }
         )
         return 0
+
+    if args.command == "dataflow-run":
+        entry = Workspace2DatasetPipeline.build_entry_from_bench_dir(
+            args.bench_dir, args.out_dir / "entry_trajectories.jsonl"
+        )
+        pipe = Workspace2DatasetPipeline(
+            entry_jsonl=entry,
+            output_root=args.out_dir,
+            min_score=args.min_score,
+            sandbox_mode=args.sandbox,
+        )
+        _print_json(pipe.forward())
+        return 0
+
+    if args.command == "mcp":
+        return serve_stdio()
 
     return 1
 
