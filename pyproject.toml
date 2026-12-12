@@ -9,7 +9,21 @@ description = "Workspace2Dataset & Workspace2Bench toolkit for long-horizon indu
 readme = "README.md"
 license = { text = "Apache-2.0" }
 requires-python = ">=3.10"
+keywords = ["llm", "agent", "benchmark", "operations-research", "scheduling", "dataflow", "mcp"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "License :: OSI Approved :: Apache Software License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+]
 dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/wj239951/opsflow-bench"
+Repository = "https://github.com/wj239951/opsflow-bench"
+Issues = "https://github.com/wj239951/opsflow-bench/issues"
 
 [project.optional-dependencies]
 dev = ["pytest>=8.0"]

@@ -1,6 +1,13 @@
 # OpsFlow-Bench
 
-面向「生产与运行优化」场景的 **Workspace2Dataset** 与 **Workspace2Bench** 开源工具原型（魔搭 AI 公开赛 2027 · 课题 8.1）。
+[![CI](https://github.com/wj239951/opsflow-bench/actions/workflows/ci.yml/badge.svg)](https://github.com/wj239951/opsflow-bench/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](pyproject.toml)
+
+面向「生产与运行优化」场景的 **Workspace2Dataset** 与 **Workspace2Bench** 开源工具（魔搭 AI 公开赛 2027 · 课题 8.1）。
+
+- **GitHub 仓库**：https://github.com/wj239951/opsflow-bench
+- **魔搭社区仓库**：待同步发布后补充互链（按赛事要求双向开源并互附链接）
 
 将车间排程与设备维护窗口协同优化的原始工作空间转化为**可重置、带 SHA256 校验的任务包**，支持多步 Agent 工具调用录制、干净环境确定性回放、过程 + 结果双层约束核验，以及标准训练数据（SFT/RL JSONL）与评测基准导出。
 
@@ -145,3 +152,9 @@ docker build -f Dockerfile.sandbox -t opsflow-sandbox:0.3 .
 4. **过程与报告核验（10 分）**：`report.md` 数值与 `schedule.json` 实算指标一致（5）；轨迹中包含前置工具检查（5）。
 
 失败按规范归类为 `material_missing`、`env_or_grader_error` 或 `agent_error`。
+
+## 数据来源与开源协议
+
+- **代码许可证**：[Apache-2.0](LICENSE)
+- **当前示例数据**：`examples/raw_workspaces/shopfloor_maint_01..06` 为本项目独立构造的合成工业排程案例，按 `factory_alpha`（train）与 `factory_beta`（held-out test）分组隔离，不含任何未授权企业敏感数据，采用 Apache-2.0 协议开放使用。
+- **贡献指南**：见 [CONTRIBUTING.md](CONTRIBUTING.md)。
