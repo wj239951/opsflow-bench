@@ -1,0 +1,54 @@
+{
+  "suite_name": "OpsFlow-Shopfloor-v0.2",
+  "split_policy": "grouped_by_source_factory_no_leakage",
+  "cases": [
+    {
+      "task_id": "shopfloor_maint_01",
+      "raw_dir": "raw_workspaces/shopfloor_maint_01",
+      "source_group": "factory_alpha",
+      "split": "train",
+      "difficulty": "easy",
+      "title": "Turbine & Valve Shopfloor Scheduling (3M/4J/10Ops)"
+    },
+    {
+      "task_id": "shopfloor_maint_02",
+      "raw_dir": "raw_workspaces/shopfloor_maint_02",
+      "source_group": "factory_alpha",
+      "split": "train",
+      "difficulty": "easy",
+      "title": "Hydraulic & Rotor Line Scheduling (4M/5J/12Ops)"
+    },
+    {
+      "task_id": "shopfloor_maint_03",
+      "raw_dir": "raw_workspaces/shopfloor_maint_03",
+      "source_group": "factory_alpha",
+      "split": "train",
+      "difficulty": "medium",
+      "title": "Vacuum Furnace Bottleneck Double-Maintenance (4M/6J/16Ops)"
+    },
+    {
+      "task_id": "shopfloor_maint_04",
+      "raw_dir": "raw_workspaces/shopfloor_maint_04",
+      "source_group": "factory_alpha",
+      "split": "train",
+      "difficulty": "hard",
+      "title": "Five-Axis Line with Late-Release Rush Orders (5M/7J/20Ops)"
+    },
+    {
+      "task_id": "shopfloor_maint_05",
+      "raw_dir": "raw_workspaces/shopfloor_maint_05",
+      "source_group": "factory_beta",
+      "split": "test",
+      "difficulty": "medium",
+      "title": "Held-Out EV Battery Structural Line (4M/6J/15Ops)"
+    },
+    {
+      "task_id": "shopfloor_maint_06",
+      "raw_dir": "raw_workspaces/shopfloor_maint_06",
+      "source_group": "factory_beta",
+      "split": "test",
+      "difficulty": "hard",
+      "title": "Held-Out Multi-Shift Chassis Welding Line (5M/8J/22Ops)"
+    }
+  ]
+}

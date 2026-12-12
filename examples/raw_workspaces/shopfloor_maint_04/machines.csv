@@ -1,0 +1,6 @@
+machine_id,name,capacity_units,hourly_cost
+M1,Turning-Center-04,1,130.0
+M2,FiveAxis-Mill-04,1,260.0
+M3,Induction-Harden-04,1,195.0
+M4,Surface-Coat-04,1,140.0
+M5,Final-NDT-04,1,110.0

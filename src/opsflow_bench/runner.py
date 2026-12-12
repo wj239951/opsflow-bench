@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import time
+import urllib.request
 import uuid
 from pathlib import Path
 from typing import Any
@@ -116,6 +117,9 @@ class TrajectoryRecorder:
         )
 
         ver = ShopfloorScheduleVerifier.verify(self.workdir, self.spec, trajectory=traj)
+        if any(s.tool_name == "__llm_error__" for s in self.steps) and ver.status.value != "PASS":
+            ver.failure_category = FailureCategory.ENV_OR_GRADER_ERROR
+            ver.summary = f"ENV_OR_GRADER_ERROR: LLM provider error encountered during run ({ver.summary})."
         traj.verification = ver.to_dict()
         traj.failure_category = ver.failure_category.value
 
@@ -209,6 +213,7 @@ class OpenAIAgentRunner:
         client = OpenAI(
             api_key=api_key or os.getenv("OPENAI_API_KEY") or os.getenv("DEEPSEEK_API_KEY", ""),
             base_url=base_url or os.getenv("OPENAI_BASE_URL") or os.getenv("DEEPSEEK_BASE_URL"),
+            timeout=45.0 if provider == "ollama" else 120.0,
         )
 
         rec = TrajectoryRecorder(
@@ -224,27 +229,56 @@ class OpenAIAgentRunner:
             {
                 "role": "system",
                 "content": (
-                    "You are an industrial operations optimization engineer working inside a sandboxed workspace. "
-                    "Use the provided tools to inspect data, write and run a Python optimization script, "
-                    "produce schedule.json and report.md, and call check_schedule to verify all constraints before finishing."
+                    "You are an industrial operations optimization engineer working inside a sandboxed workspace.\n"
+                    "Workflow:\n"
+                    "1. Inspect the workspace using list_files / read_file / query_sqlite.\n"
+                    "2. Write a self-contained Python solver script (e.g. solve.py) and run it with run_python.\n"
+                    "3. Produce two required output files:\n"
+                    "   - schedule.json: JSON object {\"schedule\": [{\"op_id\": str, \"job_id\": str, \"machine_id\": str, \"start_time\": int, \"end_time\": int}, ...]}\n"
+                    "   - report.md: Markdown summary explicitly reporting the exact integer makespan and total_tardiness.\n"
+                    "4. Always call check_schedule before finishing. If any check fails, inspect the evidence, fix your solver, re-run, and re-check."
                 ),
             },
             {
                 "role": "user",
-                "content": f"Task: {spec.title}\nObjective: {spec.objective}\n\n{spec.description}",
+                "content": (
+                    f"Task: {spec.title}\nObjective: {spec.objective}\n\n{spec.description}"
+                    + ("\n/no_think" if provider == "ollama" and "qwen3" in model.lower() else "")
+                ),
             },
         ]
         tools = WorkspaceToolset.openai_tool_schemas()
 
-        for _ in range(spec.max_steps):
+        max_steps = min(spec.max_steps, 8) if provider == "ollama" else spec.max_steps
+        for _ in range(max_steps):
             if rec.token_usage["total_tokens"] >= spec.token_budget:
                 break
-            resp = client.chat.completions.create(
-                model=model,
-                messages=messages,
-                tools=tools,
-                temperature=0.0,
-            )
+            try:
+                req_kwargs: dict[str, Any] = {
+                    "model": model,
+                    "messages": messages,
+                    "tools": tools,
+                    "temperature": 0.0,
+                }
+                if provider == "ollama":
+                    req_kwargs["max_tokens"] = 1536
+                resp = client.chat.completions.create(**req_kwargs)
+            except Exception as exc:
+                rec.steps.append(
+                    StepRecord(
+                        step_index=len(rec.steps) + 1,
+                        timestamp_utc=utc_now_iso(),
+                        actor="agent",
+                        thought="",
+                        tool_name="__llm_error__",
+                        tool_args={},
+                        tool_output={"error": f"{type(exc).__name__}: {exc}"},
+                        success=False,
+                        duration_ms=0.0,
+                        error=f"{type(exc).__name__}: {exc}",
+                    )
+                )
+                break
             if resp.usage:
                 rec.token_usage["prompt_tokens"] += resp.usage.prompt_tokens or 0
                 rec.token_usage["completion_tokens"] += resp.usage.completion_tokens or 0
@@ -274,6 +308,135 @@ class OpenAIAgentRunner:
                     {
                         "role": "tool",
                         "tool_call_id": tc.id,
+                        "content": json.dumps(step.tool_output, ensure_ascii=False),
+                    }
+                )
+
+        return rec.finalize(save_path=trajectory_out)
+
+
+class OllamaNativeAgentRunner:
+    """Runs local Ollama models via native /api/chat with think=false and native tool_calls."""
+
+    @staticmethod
+    def run(
+        bundle_dir: Path,
+        workdir: Path,
+        model: str,
+        base_url: str = "http://127.0.0.1:11434",
+        trajectory_out: Path | None = None,
+    ) -> Trajectory:
+        bundle_dir = Path(bundle_dir).resolve()
+        workdir = Path(workdir).resolve()
+        SandboxManager.reset(bundle_dir, workdir)
+        spec = SandboxManager.load_spec(bundle_dir)
+
+        rec = TrajectoryRecorder(
+            bundle_dir=bundle_dir,
+            workdir=workdir,
+            spec=spec,
+            source_type="agent_run",
+            model=model,
+            provider="ollama_native",
+        )
+
+        messages: list[dict[str, Any]] = [
+            {
+                "role": "system",
+                "content": (
+                    "You are an industrial operations optimization engineer working inside a sandboxed workspace.\n"
+                    "Workflow:\n"
+                    "1. Inspect the workspace using list_files / read_file / query_sqlite.\n"
+                    "2. Write a self-contained Python solver script (solve.py) and run it with run_python.\n"
+                    "3. Produce schedule.json ({\"schedule\": [{\"op_id\", \"job_id\", \"machine_id\", \"start_time\", \"end_time\"}]}) "
+                    "and report.md (explicitly reporting integer makespan and total_tardiness).\n"
+                    "4. Always call check_schedule before finishing and fix any failed checks."
+                ),
+            },
+            {
+                "role": "user",
+                "content": f"Task: {spec.title}\nObjective: {spec.objective}\n\n{spec.description}",
+            },
+        ]
+        tools = WorkspaceToolset.openai_tool_schemas()
+        endpoint = base_url.rstrip("/") + "/api/chat"
+
+        for _ in range(min(spec.max_steps, 10)):
+            if rec.token_usage["total_tokens"] >= spec.token_budget:
+                break
+            payload = {
+                "model": model,
+                "stream": False,
+                "think": False,
+                "messages": messages,
+                "tools": tools,
+                "options": {"num_ctx": 8192, "num_predict": 1536, "temperature": 0.0},
+            }
+            req = urllib.request.Request(
+                endpoint,
+                data=json.dumps(payload).encode("utf-8"),
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=90) as resp:
+                    data = json.loads(resp.read().decode("utf-8"))
+            except Exception as exc:
+                rec.steps.append(
+                    StepRecord(
+                        step_index=len(rec.steps) + 1,
+                        timestamp_utc=utc_now_iso(),
+                        actor="agent",
+                        thought="",
+                        tool_name="__llm_error__",
+                        tool_args={},
+                        tool_output={"error": f"{type(exc).__name__}: {exc}"},
+                        success=False,
+                        duration_ms=0.0,
+                        error=f"{type(exc).__name__}: {exc}",
+                    )
+                )
+                break
+
+            pt = int(data.get("prompt_eval_count") or 0)
+            ct = int(data.get("eval_count") or 0)
+            rec.token_usage["prompt_tokens"] += pt
+            rec.token_usage["completion_tokens"] += ct
+            rec.token_usage["total_tokens"] += pt + ct
+
+            msg = data.get("message") or {}
+            tool_calls = msg.get("tool_calls") or []
+            assistant_msg: dict[str, Any] = {"role": "assistant", "content": msg.get("content") or ""}
+            if tool_calls:
+                assistant_msg["tool_calls"] = tool_calls
+            messages.append(assistant_msg)
+
+            if not tool_calls:
+                break
+
+            for tc in tool_calls:
+                fn = tc.get("function") or {}
+                tname = fn.get("name", "")
+                raw_args = fn.get("arguments", {})
+                if isinstance(raw_args, str):
+                    try:
+                        parsed_args = json.loads(raw_args)
+                    except json.JSONDecodeError:
+                        parsed_args = {}
+                elif isinstance(raw_args, dict):
+                    parsed_args = raw_args
+                else:
+                    parsed_args = {}
+
+                step = rec.execute_tool(
+                    actor="agent",
+                    thought=(msg.get("content") or "").strip(),
+                    tool_name=tname,
+                    tool_args=parsed_args,
+                )
+                messages.append(
+                    {
+                        "role": "tool",
                         "content": json.dumps(step.tool_output, ensure_ascii=False),
                     }
                 )

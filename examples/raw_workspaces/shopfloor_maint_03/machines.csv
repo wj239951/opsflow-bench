@@ -1,0 +1,5 @@
+machine_id,name,capacity_units,hourly_cost
+M1,Rough-CNC-03,1,115.0
+M2,Vacuum-Furnace-03,1,240.0
+M3,Finish-Grind-03,1,145.0
+M4,CMM-Inspect-03,1,95.0

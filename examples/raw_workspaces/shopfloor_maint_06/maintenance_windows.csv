@@ -1,0 +1,7 @@
+window_id,machine_id,start_time,end_time,reason
+MW1,M1,11,14,Die lubrication cycle
+MW2,M2,14,17,Weld tip dressing
+MW3,M2,28,31,Robot arm zeroing
+MW4,M3,16,19,Bath filtration flush
+MW5,M4,20,23,Spindle coolant filter
+MW6,M5,24,26,Vision camera calibration

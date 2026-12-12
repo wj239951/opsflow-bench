@@ -10,17 +10,23 @@
 opsflow-bench/
 ├── pyproject.toml
 ├── LICENSE                              # Apache-2.0
-├── examples/raw_workspaces/
-│   ├── shopfloor_maint_01/              # 3 机台 / 4 工件 / 10 工序 / 3 维护窗
-│   └── shopfloor_maint_02/              # 4 机台 / 5 工件 / 12 工序 / 4 维护窗（同场景换材料样例）
+├── examples/
+│   ├── suite_manifest.json              # 6 题套件清单（按源厂区分组：factory_alpha train / factory_beta test）
+│   └── raw_workspaces/
+│       ├── shopfloor_maint_01..04/      # 训练集（Easy / Medium / Hard：双维护窗瓶颈、急单插入）
+│       └── shopfloor_maint_05..06/      # 留出测试集（EV 电池结构件产线、多班次底盘焊接线）
+├── docs/
+│   └── baseline_report_v0.2.md          # 6 题 × 5 组基线实测报告（含 DeepSeek 与本地 qwen3:4b）
 ├── src/opsflow_bench/
 │   ├── schemas.py                       # TaskSpec / Trajectory / VerificationResult 数据结构
 │   ├── packager.py                      # 原始工作空间 → 可重置任务包（含 SQLite 构建与 SHA256 清单）
 │   ├── sandbox.py                       # 干净环境重置与初始状态校验
 │   ├── reference_solver.py              # 纯 Python 参考求解器（零外部依赖）
 │   ├── verifier.py                      # 过程 + 结果双层确定性核验（区分 PASS / PARTIAL / FAIL）
+│   ├── calibration.py                   # 6 类样本自动评分校准套件
 │   ├── tools.py                         # 路径隔离沙盒工具（文件读写、只读 SQLite、Python 执行、约束自检）
-│   ├── runner.py                        # 参考流程执行器、OpenAI 兼容 Agent 执行器与 Replay 回放器
+│   ├── runner.py                        # 参考流程、OpenAI 兼容 / Ollama 原生 Agent 执行器与 Replay 回放器
+│   ├── benchmark.py                     # 多任务/多基线批量评测、断点续跑与 Markdown 报告生成
 │   ├── exporter.py                      # Workspace2Dataset / Workspace2Bench 导出与 DataFlow 算子适配
 │   └── cli.py                           # opsflow 命令行入口
 └── tests/
@@ -77,6 +83,36 @@ $env:OPENAI_BASE_URL = "https://api.deepseek.com/v1"
   --model deepseek-chat `
   --trajectory-out runs\trajectories\case01_deepseek.json
 ```
+
+### 6 题批量基线评测与评分校准
+
+```powershell
+# 运行 6 题套件（支持 --resume 断点续跑、deepseek:<model>、ollama:<model>）
+.\.venv\Scripts\opsflow bench `
+  --suite examples\suite_manifest.json `
+  --out-dir runs\baseline_v0_2 `
+  --agents reference deepseek:deepseek-chat ollama:qwen3:4b naive_fifo naive_ignore_maint `
+  --resume
+
+# 对任意任务包运行 6 类样本评分校准（正解 / 合理替代解 / 维护窗隐蔽冲突 / 报告虚报 / 漏工序 / 缺输入材料）
+.\.venv\Scripts\opsflow calibrate --bundle runs\baseline_v0_2\bundles\shopfloor_maint_06 --workdir runs\cal_06
+```
+
+## 首批实测基线（6 题 × 5 组，v0.2）
+
+完整逐题明细见 [docs/baseline_report_v0.2.md](docs/baseline_report_v0.2.md)（共采集 30 条轨迹：11 条通过干净环境确定性回放的 `PASS` 轨迹 + 19 条失败案例）：
+
+| Agent | Pass / Total | Pass Rate | Partial | Fail | Avg Score | Train (4) | Held-Out Test (2) | 主要失败项 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `reference` | 6/6 | 100.0% | 0 | 0 | 100.0 | 4/4 | 2/2 | none |
+| `deepseek:deepseek-chat` | 2/6 | 33.3% | 3 | 1 | 77.5 | 2/4 | 0/2 | `makespan_within_tolerance`(2), `artifact_files_exist`(1), `precedence_respected`(1) |
+| `ollama:qwen3:4b` | 0/6 | 0.0% | 0 | 6 | 0.0 | 0/4 | 0/2 | `artifact_files_exist`(6)（读完文件后未写 `solve.py` 直接执行） |
+| `naive_fifo` | 3/6 | 50.0% | 3 | 0 | 95.0 | 1/4 | 2/2 | `makespan_within_tolerance`(3) |
+| `naive_ignore_maint` | 0/6 | 0.0% | 6 | 0 | 88.33 | 0/4 | 0/2 | `maintenance_windows_respected`(6) |
+
+实测中的两个代表性现象：
+- **合理替代解验证**：`deepseek-chat` 在 `shopfloor_maint_04` 上找到了 `makespan=33`（优于参考求解器的 `35`）且全部硬约束通过的合法解，验证器正确给出 `PASS (100.0)` 并通过独立回放；
+- **隐蔽违约拦截**：`deepseek-chat` 在留出题 `shopfloor_maint_06` 上给出了看似极优的 `makespan=25`（参考 `39`）且避开了维护窗，验证器精准拦截到其中的 `precedence_respected` 违约，降级为 `PARTIAL (85.0)`。
 
 ## 双层验证与评分校准说明
 

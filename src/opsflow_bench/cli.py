@@ -7,6 +7,8 @@ import json
 from pathlib import Path
 from typing import Sequence
 
+from .benchmark import BenchmarkSuiteRunner
+from .calibration import VerifierCalibrator
 from .exporter import Workspace2BenchExporter, Workspace2DatasetExporter
 from .packager import WorkspacePackager
 from .reference_solver import solve_workspace
@@ -68,6 +70,24 @@ def main(argv: Sequence[str] | None = None) -> int:
     p_exp.add_argument("target", choices=["dataset", "bench"])
     p_exp.add_argument("--inputs", nargs="+", required=True, type=Path)
     p_exp.add_argument("--out", required=True, type=Path)
+
+    # calibrate
+    p_cal = sub.add_parser("calibrate", help="Run 6-case verifier calibration suite on a Task Bundle.")
+    p_cal.add_argument("--bundle", required=True, type=Path)
+    p_cal.add_argument("--workdir", required=True, type=Path)
+
+    # bench
+    p_bench = sub.add_parser("bench", help="Run a multi-task, multi-agent benchmark suite and generate report.")
+    p_bench.add_argument("--suite", required=True, type=Path)
+    p_bench.add_argument("--out-dir", required=True, type=Path)
+    p_bench.add_argument(
+        "--agents",
+        nargs="+",
+        default=["reference", "naive_fifo", "naive_ignore_maint"],
+        help="Agent specs: reference, naive_fifo, naive_ignore_maint, or llm:<model>",
+    )
+    p_bench.add_argument("--base-url", default=None)
+    p_bench.add_argument("--resume", action="store_true", help="Reuse cached trajectories if present.")
 
     args = parser.parse_args(argv)
 
@@ -133,6 +153,29 @@ def main(argv: Sequence[str] | None = None) -> int:
         else:
             res = Workspace2BenchExporter.export(args.inputs, args.out)
         _print_json(res)
+        return 0
+
+    if args.command == "calibrate":
+        res = VerifierCalibrator.calibrate(args.bundle, args.workdir)
+        _print_json(res)
+        return 0 if res["all_calibrated"] else 1
+
+    if args.command == "bench":
+        res = BenchmarkSuiteRunner.run_suite(
+            suite_manifest_path=args.suite,
+            out_root=args.out_dir,
+            agents=args.agents,
+            base_url=args.base_url,
+            resume=args.resume,
+        )
+        _print_json(
+            {
+                "suite_name": res["suite_name"],
+                "agents": res["agents"],
+                "dataset_export": res["dataset_export"],
+                "report_md": str(args.out_dir / "baseline_report.md"),
+            }
+        )
         return 0
 
     return 1

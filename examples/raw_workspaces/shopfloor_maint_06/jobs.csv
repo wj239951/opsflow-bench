@@ -1,0 +1,9 @@
+job_id,product,priority,release_time,due_time
+J1,Chassis-Rail-L,3,0,50
+J2,Chassis-Rail-R,3,0,52
+J3,Cross-Member-A,2,2,54
+J4,Subframe-Front,3,4,48
+J5,Subframe-Rear,2,5,56
+J6,Battery-Guard,1,6,60
+J7,Motor-Mount-A,3,10,50
+J8,Crash-Box-Set,1,3,58

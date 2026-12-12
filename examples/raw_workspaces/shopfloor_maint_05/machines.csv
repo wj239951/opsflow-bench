@@ -1,0 +1,5 @@
+machine_id,name,capacity_units,hourly_cost
+M1,Extruder-B01,1,160.0
+M2,Curing-Oven-B02,1,210.0
+M3,Laser-Trim-B03,1,135.0
+M4,Leak-Test-B04,1,85.0

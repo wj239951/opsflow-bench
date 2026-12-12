@@ -10,6 +10,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from opsflow_bench.benchmark import BenchmarkSuiteRunner
+from opsflow_bench.calibration import VerifierCalibrator
 from opsflow_bench.exporter import (
     DataFlowTrajectoryOperator,
     Workspace2BenchExporter,
@@ -204,3 +206,30 @@ def test_dataset_bench_export_and_dataflow_operator(tmp_path: Path) -> None:
     out = op.run(raw_trajs)
     assert len(out["accepted"]) == 2
     assert len(out["failures"]) == 0
+
+
+def test_full_six_case_calibration_and_benchmark_suite(tmp_path: Path) -> None:
+    """Verify all 6 graded cases (train + held-out test) pass benchmark & 6-case calibration."""
+    suite_path = REPO_ROOT / "examples" / "suite_manifest.json"
+    out_dir = tmp_path / "suite_run"
+
+    summary = BenchmarkSuiteRunner.run_suite(
+        suite_manifest_path=suite_path,
+        out_root=out_dir,
+        agents=["reference", "naive_fifo", "naive_ignore_maint"],
+    )
+
+    assert summary["bench_task_count"] == 6
+    assert summary["agents"]["reference"]["passed"] == 6
+    assert summary["agents"]["reference"]["pass_rate"] == 1.0
+    # Flawed baseline ignoring maintenance must fail all 6 cases
+    assert summary["agents"]["naive_ignore_maint"]["passed"] == 0
+    assert "maintenance_windows_respected" in summary["agents"]["naive_ignore_maint"]["top_failed_checks"]
+    assert (out_dir / "baseline_report.md").is_file()
+    assert summary["dataset_export"]["verified_pass_count"] >= 6
+    assert summary["dataset_export"]["failure_case_count"] >= 6
+
+    # Calibrate verifier on both train (01, 04) and held-out test (05, 06) bundles
+    for tid in ("shopfloor_maint_01", "shopfloor_maint_04", "shopfloor_maint_05", "shopfloor_maint_06"):
+        cal = VerifierCalibrator.calibrate(out_dir / "bundles" / tid, tmp_path / f"cal_{tid}")
+        assert cal["all_calibrated"] is True, f"Calibration failed on {tid}: {cal}"

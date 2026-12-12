@@ -1,0 +1,5 @@
+window_id,machine_id,start_time,end_time,reason
+MW1,M2,11,14,Furnace seal check
+MW2,M2,24,27,Vacuum pump regeneration
+MW3,M1,15,18,Coolant tank flush
+MW4,M3,19,21,Wheel balancing

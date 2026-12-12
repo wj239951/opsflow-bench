@@ -1,0 +1,8 @@
+job_id,product,priority,release_time,due_time
+J1,Main-Spindle-01,2,0,48
+J2,Drive-Coupling-02,2,0,46
+J3,Planetary-Gear-03,1,2,52
+J4,Rush-Bearing-04,3,8,38
+J5,Rush-Actuator-05,3,10,42
+J6,Valve-Manifold-06,1,4,56
+J7,Servo-Housing-07,2,6,54

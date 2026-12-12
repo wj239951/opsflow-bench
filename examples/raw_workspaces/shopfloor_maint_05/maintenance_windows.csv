@@ -1,0 +1,5 @@
+window_id,machine_id,start_time,end_time,reason
+MW1,M1,10,12,Die head purge
+MW2,M2,13,16,Heater zone calibration
+MW3,M3,15,17,Optics cleaning
+MW4,M4,18,20,Pressure gauge check

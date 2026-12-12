@@ -1,0 +1,7 @@
+job_id,product,priority,release_time,due_time
+J1,HighTemp-Blade-A,3,0,40
+J2,HighTemp-Blade-B,3,0,42
+J3,Nozzle-Ring-C,2,2,45
+J4,Casing-Flange-D,2,3,48
+J5,Support-Strut-E,1,5,50
+J6,Diffuser-Vane-F,3,6,46

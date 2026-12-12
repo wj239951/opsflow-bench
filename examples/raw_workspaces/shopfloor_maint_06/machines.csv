@@ -1,0 +1,6 @@
+machine_id,name,capacity_units,hourly_cost
+M1,Stamping-Press-B1,1,150.0
+M2,Robotic-Weld-B2,1,220.0
+M3,Ecoat-Tank-B3,1,190.0
+M4,CNC-Finish-B4,1,170.0
+M5,EOL-QA-B5,1,100.0

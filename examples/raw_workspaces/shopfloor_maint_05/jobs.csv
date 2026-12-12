@@ -1,0 +1,7 @@
+job_id,product,priority,release_time,due_time
+J1,Battery-Tray-X1,3,0,38
+J2,Cooling-Plate-X2,3,1,40
+J3,Busbar-Frame-X3,2,2,42
+J4,Thermal-Shield-X4,1,4,46
+J5,End-Plate-X5,2,6,44
+J6,Sensor-Bracket-X6,2,3,45
